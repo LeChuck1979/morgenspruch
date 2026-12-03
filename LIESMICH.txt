@@ -6,7 +6,7 @@ Was die App macht
 Wenn du sie morgens zum ersten Mal öffnest, passiert das:
 1. Gemini schreibt einen neuen Spruch (immer ein eigener, kein falsch zugeordnetes Zitat).
 2. Eine Gemini-Stimme liest ihn vor.
-3. Veo dreht dazu ein 8-Sekunden-Video im Anime-Stil (dauert ein bis drei Minuten).
+3. Gemini Omni Flash dreht dazu ein kurzes Video im Anime-Stil (dauert ein bis drei Minuten).
 Über den Tag bleibt alles gespeichert. Die letzten 14 Tage stehen unten im Archiv.
 Die App sucht sich die passenden Google-Modelle selbst aus, beim Video immer das günstigste.
 
