@@ -1,5 +1,5 @@
 // Hält die App-Hülle offline bereit. Spruch, Stimme und Video kommen immer frisch von Google.
-const CACHE = 'morgenspruch-v4';
+const CACHE = 'morgenspruch-v5';
 const DATEIEN = ['./', 'index.html', 'manifest.webmanifest', 'hintergrund.jpg', 'maskottchen.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -12,7 +12,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return; // Google-Anfragen nie zwischenspeichern
   e.respondWith(
-    fetch(e.request).then(r => { const kopie = r.clone(); caches.open(CACHE).then(c => c.put(e.request, kopie)); return r; })
+    fetch(e.request, { cache: 'no-cache' }).then(r => { const kopie = r.clone(); caches.open(CACHE).then(c => c.put(e.request, kopie)); return r; })
       .catch(() => caches.match(e.request))
   );
 });
