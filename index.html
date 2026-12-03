@@ -55,7 +55,7 @@ button,select,input{font:inherit;color:inherit}
 .schritte b{width:1.2em;flex:none;text-align:center}
 .box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:22px;backdrop-filter:blur(6px)}
 .box h2{font-size:18px;margin:0 0 10px}
-.fehler{background:rgba(255,122,107,.18);border-color:#ff7a6b}
+.fehler{background:rgba(255,122,107,.18);border-color:#ff7a6b;white-space:pre-line;overflow-wrap:anywhere}
 label{display:block;font-weight:600;margin:14px 0 6px}
 input[type=password],input[type=text],select{width:100%;min-height:44px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);font-size:16px}
 select option{color:#222}
@@ -206,12 +206,13 @@ async function api(pfad, body){
   return j;
 }
 function verstaendlich(e){
-  const m = String(e && e.message || e);
+  const m = String(e && e.message || e).replace(/^Google sagt: /,'');
+  const orig = '\n\nGoogle wörtlich: „' + m + '“';
   if(/API key not valid|API_KEY_INVALID/i.test(m)) return 'Der Gemini-Schlüssel stimmt nicht. Bitte in den Einstellungen neu einfügen.';
-  if(e && e.code === 429 || /quota|exhausted/i.test(m)) return 'Das Kontingent bei Google ist gerade aufgebraucht. Später nochmal versuchen.';
-  if(/billing|paid|FAILED_PRECONDITION/i.test(m)) return 'Für das Video muss im Google-Konto die Abrechnung aktiviert sein (aistudio.google.com, Bereich „Billing“).';
+  if(e && e.code === 429 || /quota|exhausted/i.test(m)) return 'Das Kontingent bei Google ist gerade aufgebraucht. Später nochmal versuchen.' + orig;
+  if(/billing|paid tier|paid plan/i.test(m)) return 'Google verlangt für das Video eine aktive Abrechnung.' + orig;
   if(/Failed to fetch|NetworkError/i.test(m)) return 'Keine Verbindung zu Google. Ist das Handy online?';
-  return m;
+  return 'Google sagt: ' + m;
 }
 
 /* Modelle automatisch finden, damit die App nicht veraltet */
@@ -297,7 +298,7 @@ async function starteVideo(m, prompt){
     catch(e){ letzter = e; if(e.code !== 404) break; }   // 404 = Modell gibt es nicht, nächstes probieren
   }
   if(letzter && letzter.code === 404) throw new Error('Google bietet deinem Schlüssel gerade kein Videomodell (Veo) an. Meist fehlt im Google-Konto die Abrechnung: aistudio.google.com, links „Billing“ bzw. „Abrechnung“.');
-  throw new Error('Google sagt: ' + (letzter ? letzter.message : 'unbekannter Fehler'));
+  const f = new Error(letzter ? letzter.message : 'unbekannter Fehler'); f.code = letzter && letzter.code; throw f;
 }
 async function warteAufVideo(opName, onTick){
   const start = Date.now();
