@@ -69,6 +69,8 @@ a{color:var(--sun)}
 .archiv small{display:block;color:var(--soft)}
 .check{display:flex;gap:10px;align-items:center;margin-top:14px;font-weight:600}
 .check input{width:22px;height:22px}
+.chip{min-height:44px;padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.08);cursor:pointer;font-weight:600}
+.chip[aria-pressed=true]{background:var(--sun);color:#2a1d3d;border-color:var(--sun)}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -93,6 +95,31 @@ a{color:var(--sun)}
     <input type="password" id="keyStart" autocomplete="off" placeholder="AIza…">
     <p class="hinweis">Für das Video muss im Google-Konto die Abrechnung aktiviert sein. Ohne Abrechnung bekommst du trotzdem Spruch und Stimme.</p>
     <div class="row" style="margin-top:14px"><button class="btn primary" id="losStart">Los geht’s</button></div>
+  </section>
+
+  <!-- Über dich -->
+  <section class="box" id="profil" hidden>
+    <h2>Erzähl kurz von dir</h2>
+    <p class="hinweis" style="margin-top:0">Damit der Spruch zu dir passt und nicht zu irgendwem. Alles ist freiwillig, bleibt auf diesem Gerät und geht nur zum Schreiben des Spruchs an Google.</p>
+    <label for="pName">Wie heißt du?</label>
+    <input type="text" id="pName" autocomplete="given-name" placeholder="Vorname">
+    <label for="pAnrede">Wie soll der Spruch dich ansprechen?</label>
+    <select id="pAnrede"><option value="du">Mit „du“</option><option value="sie">Mit „Sie“</option></select>
+    <label for="pLage">Was steht bei dir gerade an?</label>
+    <input type="text" id="pLage" placeholder="z. B. Jobwechsel, Marathon im Frühjahr, Baby schläft schlecht">
+    <label for="pMag">Was magst du?</label>
+    <input type="text" id="pMag" placeholder="z. B. Bergwandern, Jazz, Katzen, Retro-Games">
+    <div class="row" style="margin-top:16px"><button class="btn primary" id="profilOk">Fertig</button><button class="btn" id="profilSkip">Überspringen</button></div>
+  </section>
+
+  <!-- Morgendliche Frage -->
+  <section id="stimmung" hidden>
+    <p class="spruch" id="gruss">Guten Morgen!</p>
+    <p class="herkunft">Wie startest du in den Tag? Dann schreibe ich deinen Spruch.</p>
+    <div class="row" id="chips"></div>
+    <label for="sHeute">Steht heute etwas Besonderes an? (freiwillig)</label>
+    <input type="text" id="sHeute" placeholder="z. B. Präsentation um 10, Zahnarzt, Seminar">
+    <div class="row" style="margin-top:16px"><button class="btn primary" id="sLos">Spruch holen</button></div>
   </section>
 
   <!-- Der Tag -->
@@ -133,6 +160,7 @@ a{color:var(--sun)}
     <h2>Einstellungen</h2>
     <label for="keyEinst">Gemini-Schlüssel</label>
     <input type="password" id="keyEinst" autocomplete="off" placeholder="AIza…">
+    <div class="row" style="margin-top:14px"><button class="btn" id="profilAendern">Über mich ändern</button></div>
     <label for="ton">Tonfall des Spruchs</label>
     <select id="ton">
       <option value="warm">Warm und ermutigend</option>
@@ -248,6 +276,7 @@ async function schreibeSpruch(m){
   const prompt = `Schreib einen kurzen, eigenen Motivationsspruch für den Start in den Tag, auf Deutsch.
 Tonfall: ${TONE[cfg().ton] || TONE.warm}.
 Heute ist ${datumLang(heute())}.
+${persoenlich()}
 Regeln: höchstens 22 Wörter. Klingt wie von einem Menschen gesagt, nicht wie ein Wandtattoo. Keine Zitate berühmter Personen, kein Name als Urheber, keine Emojis, keine Hashtags, kein „Denk daran“.
 Er soll sich deutlich von diesen früheren Sprüchen unterscheiden: ${vorher.length ? vorher.map(s => '„' + s + '“').join(' ') : '(noch keine)'}
 
@@ -335,7 +364,7 @@ function zeige(rec, istHeute){
   aktuell = rec;
   $('datum').textContent = datumLang(rec.datum);
   $('spruch').textContent = rec.spruch || '…';
-  $('herkunft').textContent = rec.spruch ? (istHeute ? 'Heute frisch von der KI geschrieben' : 'Spruch vom ' + datumLang(rec.datum)) : '';
+  $('herkunft').textContent = rec.spruch ? (istHeute ? ('Heute frisch für ' + (profil().name || 'dich') + ' geschrieben') : 'Spruch vom ' + datumLang(rec.datum)) : '';
   const a = $('audio');
   if(rec.audio){ a.src = blobUrl(rec.audio); $('playBtn').disabled = false; } else { a.removeAttribute('src'); $('playBtn').disabled = true; }
   const v = $('video');
@@ -360,12 +389,48 @@ $('archiv').addEventListener('click', async e => {
   const rec = await ladeTag(b.dataset.d); if(rec){ zeige(rec, rec.datum === heute()); window.scrollTo({top:0, behavior:'smooth'}); }
 });
 
+/* ---------- Persönliches ---------- */
+const profil = () => store.get('profil', {});
+const STIMMUNGEN = ['Müde','Gestresst','Nervös','Gut gelaunt','Antriebslos','Voller Tatendrang','Traurig'];
+const heuteStimmung = () => { const s = store.get('stimmung', null); return s && s.datum === heute() ? s : null; };
+function persoenlich(){
+  const p = profil(), st = heuteStimmung() || {};
+  if(!p.name && !p.lage && !p.mag && !st.stimmung && !st.heute) return '';
+  return `Der Spruch ist für eine bestimmte Person:
+- Name: ${p.name || 'unbekannt'}; Anrede: ${p.anrede === 'sie' ? '„Sie“ (förmlich)' : '„du“'}
+- Was gerade bei ihr ansteht: ${p.lage || 'nicht angegeben'}
+- Was sie mag: ${p.mag || 'nicht angegeben'}
+- Stimmung heute früh: ${st.stimmung || 'nicht angegeben'}
+- Was heute ansteht: ${st.heute || 'nicht angegeben'}
+Sprich sie direkt an, den Namen nur ab und zu. Greif genau einen dieser Punkte konkret auf, zähl nicht alles auf. Bei gedrückter Stimmung nicht aufgesetzt fröhlich, sondern ehrlich und leise. Das Video darf eine ihrer Vorlieben als Bildidee aufnehmen.`;
+}
+function zeigeProfil(){ const p = profil(); $('pName').value = p.name || ''; $('pAnrede').value = p.anrede || 'du'; $('pLage').value = p.lage || ''; $('pMag').value = p.mag || ''; ansicht('profil'); }
+function speichereProfil(){ store.set('profil', { name: $('pName').value.trim(), anrede: $('pAnrede').value, lage: $('pLage').value.trim(), mag: $('pMag').value.trim(), fertig: true }); }
+$('profilOk').addEventListener('click', () => { speichereProfil(); ansicht('tag'); morgen(false); });
+$('profilSkip').addEventListener('click', () => { store.set('profil', Object.assign(profil(), { fertig: true })); ansicht('tag'); morgen(false); });
+$('profilAendern').addEventListener('click', zeigeProfil);
+
+let gewaehlt = '';
+$('chips').innerHTML = STIMMUNGEN.map(t => `<button class="chip" aria-pressed="false">${t}</button>`).join('');
+$('chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if(!b) return;
+  gewaehlt = b.getAttribute('aria-pressed') === 'true' ? '' : b.textContent;
+  [...$('chips').children].forEach(c => c.setAttribute('aria-pressed', c === b && gewaehlt ? 'true' : 'false')); });
+function frageStimmung(){
+  const p = profil(), sie = p.anrede === 'sie';
+  $('gruss').textContent = 'Guten Morgen' + (p.name ? ', ' + p.name : '') + '!';
+  $('stimmung').querySelector('.herkunft').textContent = sie ? 'Wie starten Sie in den Tag? Dann schreibe ich Ihren Spruch.' : 'Wie startest du in den Tag? Dann schreibe ich deinen Spruch.';
+  gewaehlt = ''; [...$('chips').children].forEach(c => c.setAttribute('aria-pressed','false')); $('sHeute').value = '';
+  ansicht('stimmung');
+}
+$('sLos').addEventListener('click', () => { store.set('stimmung', { datum: heute(), stimmung: gewaehlt, heute: $('sHeute').value.trim() }); ansicht('tag'); morgen(false); });
+
 /* ---------- Der Morgen ---------- */
 async function morgen(neu){
   if(laeuft) return; laeuft = true; zeigeFehler('');
   const d = heute();
   let rec = neu ? null : await ladeTag(d);
   if(!rec) rec = { datum: d };
+  if(!rec.spruch && !neu && !heuteStimmung()){ laeuft = false; frageStimmung(); return; }
   try {
     const m = await modelle();
     if(!rec.spruch){
@@ -424,8 +489,8 @@ $('neuBtn').addEventListener('click', () => {
 $('videoNochmal').addEventListener('click', async () => { if(laeuft || !aktuell) return; laeuft = true; zeigeFehler(''); try { await videoSchritt(aktuell, await modelle()); } finally { laeuft = false; } });
 
 function ansicht(welche){
-  $('start').hidden = welche !== 'start'; $('tag').hidden = welche !== 'tag'; $('einst').hidden = welche !== 'einst';
-  $('zahnrad').hidden = welche === 'start';
+  for(const v of ['start','tag','einst','profil','stimmung']) $(v).hidden = welche !== v;
+  $('zahnrad').hidden = welche === 'start' || welche === 'profil';
 }
 function zeigeModelle(){ const m = store.get('modelle', null); $('modelle').textContent = m ? `Text: ${m.text} · Stimme: ${m.tts} · Video: ${m.veo || 'keins verfügbar'}` : 'Noch nicht ermittelt.'; }
 $('zahnrad').addEventListener('click', () => {
@@ -439,13 +504,13 @@ $('speichern').addEventListener('click', () => {
 });
 $('modelleNeu').addEventListener('click', async () => { $('modelle').textContent = 'Suche …'; try { await findeModelle(); zeigeModelle(); } catch(e){ $('modelle').textContent = verstaendlich(e); } });
 $('keyWeg').addEventListener('click', () => { store.del('key'); store.del('modelle'); $('keyEinst').value = ''; ansicht('start'); });
-$('losStart').addEventListener('click', () => { const k = $('keyStart').value.trim(); if(!k) return; store.set('key', k); store.del('modelle'); ansicht('tag'); morgen(false); });
+$('losStart').addEventListener('click', () => { const k = $('keyStart').value.trim(); if(!k) return; store.set('key', k); store.del('modelle'); if(!profil().fertig) zeigeProfil(); else { ansicht('tag'); morgen(false); } });
 
 /* Start und Tageswechsel */
 $('datum').textContent = datumLang(heute());
 let zuletzt = heute();
 document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && cfg().key && heute() !== zuletzt){ zuletzt = heute(); morgen(false); } });
-if(cfg().key){ ansicht('tag'); morgen(false); } else ansicht('start');
+if(!cfg().key) ansicht('start'); else if(!profil().fertig) zeigeProfil(); else { ansicht('tag'); morgen(false); }
 
 if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')){
   navigator.serviceWorker.register('sw.js').catch(()=>{});

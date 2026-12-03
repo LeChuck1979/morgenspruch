@@ -3,8 +3,9 @@ MORGENSPRUCH – jeden Morgen ein Spruch zum Lesen, Hören und Anschauen
 
 Was die App macht
 -----------------
-Wenn du sie morgens zum ersten Mal öffnest, passiert das:
-1. Gemini schreibt einen neuen Spruch (immer ein eigener, kein falsch zugeordnetes Zitat).
+Beim Einrichten fragt die App kurz nach Name, Anrede, dem, was gerade ansteht, und den Vorlieben.
+Morgens fragt sie: Wie startest du in den Tag? Danach passiert das:
+1. Gemini schreibt einen Spruch genau für diese Person (immer ein eigener, kein falsch zugeordnetes Zitat).
 2. Eine Gemini-Stimme liest ihn vor.
 3. Gemini Omni Flash dreht dazu ein kurzes Video im Anime-Stil (dauert ein bis drei Minuten).
 Über den Tag bleibt alles gespeichert. Die letzten 14 Tage stehen unten im Archiv.

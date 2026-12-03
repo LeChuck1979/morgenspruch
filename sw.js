@@ -1,5 +1,5 @@
 // Hält die App-Hülle offline bereit. Spruch, Stimme und Video kommen immer frisch von Google.
-const CACHE = 'morgenspruch-v5';
+const CACHE = 'morgenspruch-v6';
 const DATEIEN = ['./', 'index.html', 'manifest.webmanifest', 'hintergrund.jpg', 'maskottchen.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
