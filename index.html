@@ -226,7 +226,7 @@ async function findeModelle(){
   const ids = f => list.filter(f).map(m => m.id);
   const text = ids(m => m.meth.includes('generateContent') && /^gemini-[\d.]+-flash/.test(m.id) && !/tts|image|lite|live|audio|embed|native|thinking|exp|omni|robotics|computer/.test(m.id)).sort(stabilZuerst);
   const tts = ids(m => /^gemini-.*tts/.test(m.id) && !/pro/.test(m.id)).sort((a,b) => (/lite/.test(a) - /lite/.test(b)) || stabilZuerst(a,b));
-  const veoAlle = ids(m => /^veo-/.test(m.id) && m.meth.includes('predictLongRunning'));
+  const veoAlle = ids(m => /^veo-/.test(m.id));
   const rang = id => /lite/.test(id) ? 0 : /fast/.test(id) ? 1 : 2;   // günstigste Variante zuerst
   const veo = veoAlle.sort((a,b) => rang(a) - rang(b) || stabilZuerst(a,b));
   const out = { text: text[0] || fallback.text, tts: tts[0] || fallback.tts, veo: veo[0] || '' };
@@ -282,11 +282,22 @@ async function sprichSpruch(m, spruch){
   return wav(bytes, rate);
 }
 
+/* Taucht Veo nicht in der Modellliste auf, probieren wir bekannte Namen direkt –
+   dann sagt Google selbst, woran es hakt (z. B. fehlende Abrechnung). */
+const VEO_KANDIDATEN = ['veo-3.1-lite-generate-preview','veo-3.1-fast-generate-preview','veo-3.1-generate-preview','veo-3.0-fast-generate-001','veo-3.0-generate-001','veo-2.0-generate-001'];
+async function bestelleBei(veo, prompt){
+  try { return (await api(`models/${veo}:predictLongRunning`, { instances:[{ prompt }], parameters:{ aspectRatio:'9:16' } })).name; }
+  catch(e){ if(e.code === 400 && !/API key|billing|paid|precondition/i.test(e.message)){ return (await api(`models/${veo}:predictLongRunning`, { instances:[{ prompt }] })).name; } throw e; }
+}
 async function starteVideo(m, prompt){
-  if(!m.veo) throw new Error('In deinem Google-Konto ist gerade kein Videomodell (Veo) freigeschaltet.');
-  const body = { instances:[{ prompt }], parameters:{ aspectRatio:'9:16' } };
-  try { return (await api(`models/${m.veo}:predictLongRunning`, body)).name; }
-  catch(e){ if(e.code === 400 && !/API key/i.test(e.message)){ return (await api(`models/${m.veo}:predictLongRunning`, { instances:[{ prompt }] })).name; } throw e; }
+  const liste = m.veo ? [m.veo] : VEO_KANDIDATEN;
+  let letzter = null;
+  for(const veo of liste){
+    try { const name = await bestelleBei(veo, prompt); if(!m.veo){ m.veo = veo; store.set('modelle', m); } return name; }
+    catch(e){ letzter = e; if(e.code !== 404) break; }   // 404 = Modell gibt es nicht, nächstes probieren
+  }
+  if(letzter && letzter.code === 404) throw new Error('Google bietet deinem Schlüssel gerade kein Videomodell (Veo) an. Meist fehlt im Google-Konto die Abrechnung: aistudio.google.com, links „Billing“ bzw. „Abrechnung“.');
+  throw new Error('Google sagt: ' + (letzter ? letzter.message : 'unbekannter Fehler'));
 }
 async function warteAufVideo(opName, onTick){
   const start = Date.now();
